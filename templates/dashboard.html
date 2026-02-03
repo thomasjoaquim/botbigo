@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Bigo Live Bot</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+        
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .stat-card {
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            text-align: center;
+            transition: transform 0.3s ease;
+        }
+        
+        .stat-card:hover {
+            transform: translateY(-5px);
+        }
+        
+        .stat-number {
+            font-size: 2.5em;
+            font-weight: bold;
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+        
+        .stat-label {
+            color: #666;
+            font-size: 1.1em;
+        }
+        
+        .content-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .card {
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+        
+        .card h3 {
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 1.3em;
+        }
+        
+        .chart-container {
+            position: relative;
+            height: 300px;
+        }
+        
+        .leads-table, .messages-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        
+        .leads-table th, .leads-table td,
+        .messages-table th, .messages-table td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .leads-table th, .messages-table th {
+            background: #f8f9fa;
+            font-weight: 600;
+            color: #333;
+        }
+        
+        .lead-number {
+            background: #e3f2fd;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-family: monospace;
+            font-weight: bold;
+        }
+        
+        .status-novo {
+            background: #4caf50;
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.8em;
+        }
+        
+        .user-active {
+            color: #667eea;
+            font-weight: bold;
+        }
+        
+        .timestamp {
+            color: #666;
+            font-size: 0.9em;
+        }
+        
+        .refresh-btn {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 15px 20px;
+            border-radius: 50px;
+            cursor: pointer;
+            font-size: 1em;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+            transition: all 0.3s ease;
+        }
+        
+        .refresh-btn:hover {
+            background: #5a67d8;
+            transform: scale(1.05);
+        }
+        
+        .loading {
+            text-align: center;
+            color: #666;
+            padding: 20px;
+        }
+        
+        @media (max-width: 768px) {
+            .content-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .stats-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎨 Dashboard Bigo Live Bot</h1>
+            <p>Monitoramento em tempo real de leads e mensagens</p>
+        </div>
+        
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-number" id="total-mensagens">-</div>
+                <div class="stat-label">Total Mensagens</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number" id="total-leads">-</div>
+                <div class="stat-label">Leads Capturados</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number" id="usuarios-unicos">-</div>
+                <div class="stat-label">Usuários Únicos</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number" id="leads-hoje">-</div>
+                <div class="stat-label">Leads Hoje</div>
+            </div>
+        </div>
+        
+        <div class="content-grid">
+            <div class="card">
+                <h3>📊 Atividade por Hora</h3>
+                <div class="chart-container">
+                    <canvas id="activityChart"></canvas>
+                </div>
+            </div>
+            
+            <div class="card">
+                <h3>👑 Top Usuários</h3>
+                <div id="top-usuarios" class="loading">Carregando...</div>
+            </div>
+        </div>
+        
+        <div class="content-grid">
+            <div class="card">
+                <h3>🔥 Leads Recentes</h3>
+                <div style="max-height: 400px; overflow-y: auto;">
+                    <table class="leads-table">
+                        <thead>
+                            <tr>
+                                <th>Usuário</th>
+                                <th>Número</th>
+                                <th>Horário</th>
+                            </tr>
+                        </thead>
+                        <tbody id="leads-tbody">
+                            <tr><td colspan="3" class="loading">Carregando...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            
+            <div class="card">
+                <h3>💬 Mensagens Recentes</h3>
+                <div style="max-height: 400px; overflow-y: auto;">
+                    <table class="messages-table">
+                        <thead>
+                            <tr>
+                                <th>Usuário</th>
+                                <th>Mensagem</th>
+                                <th>Horário</th>
+                            </tr>
+                        </thead>
+                        <tbody id="messages-tbody">
+                            <tr><td colspan="3" class="loading">Carregando...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <button class="refresh-btn" onclick="loadAllData()">🔄 Atualizar</button>
+    
+    <script>
+        let activityChart;
+        
+        function formatTime(timestamp) {
+            return new Date(timestamp).toLocaleTimeString('pt-BR');
+        }
+        
+        function formatDateTime(timestamp) {
+            return new Date(timestamp).toLocaleString('pt-BR');
+        }
+        
+        async function loadStats() {
+            try {
+                const response = await fetch('/api/stats');
+                const stats = await response.json();
+                
+                document.getElementById('total-mensagens').textContent = stats.total_mensagens;
+                document.getElementById('total-leads').textContent = stats.total_leads;
+                document.getElementById('usuarios-unicos').textContent = stats.usuarios_unicos;
+                document.getElementById('leads-hoje').textContent = stats.leads_hoje;
+                
+                // Gráfico de atividade
+                const ctx = document.getElementById('activityChart').getContext('2d');
+                
+                if (activityChart) {
+                    activityChart.destroy();
+                }
+                
+                activityChart = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: stats.mensagens_por_hora.map(item => item.hora),
+                        datasets: [{
+                            label: 'Mensagens',
+                            data: stats.mensagens_por_hora.map(item => item.count),
+                            borderColor: '#667eea',
+                            backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                            tension: 0.4,
+                            fill: true
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            y: {
+                                beginAtZero: true
+                            }
+                        }
+                    }
+                });
+            } catch (error) {
+                console.error('Erro ao carregar estatísticas:', error);
+            }
+        }
+        
+        async function loadLeads() {
+            try {
+                const response = await fetch('/api/leads');
+                const leads = await response.json();
+                
+                const tbody = document.getElementById('leads-tbody');
+                tbody.innerHTML = '';
+                
+                if (leads.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="3" class="loading">Nenhum lead encontrado</td></tr>';
+                    return;
+                }
+                
+                leads.forEach(lead => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td class="user-active">${lead.usuario}</td>
+                        <td><span class="lead-number">${lead.numero}</span></td>
+                        <td class="timestamp">${formatDateTime(lead.timestamp)}</td>
+                    `;
+                    tbody.appendChild(row);
+                });
+            } catch (error) {
+                console.error('Erro ao carregar leads:', error);
+            }
+        }
+        
+        async function loadMessages() {
+            try {
+                const response = await fetch('/api/mensagens');
+                const messages = await response.json();
+                
+                const tbody = document.getElementById('messages-tbody');
+                tbody.innerHTML = '';
+                
+                if (messages.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="3" class="loading">Nenhuma mensagem encontrada</td></tr>';
+                    return;
+                }
+                
+                messages.slice(0, 20).forEach(msg => {
+                    const row = document.createElement('tr');
+                    const mensagem = msg.mensagem.length > 50 ? 
+                        msg.mensagem.substring(0, 50) + '...' : msg.mensagem;
+                    
+                    row.innerHTML = `
+                        <td class="${msg.tem_numero ? 'user-active' : ''}">${msg.usuario}</td>
+                        <td>${mensagem}</td>
+                        <td class="timestamp">${formatTime(msg.timestamp)}</td>
+                    `;
+                    tbody.appendChild(row);
+                });
+            } catch (error) {
+                console.error('Erro ao carregar mensagens:', error);
+            }
+        }
+        
+        async function loadTopUsers() {
+            try {
+                const response = await fetch('/api/top_usuarios');
+                const users = await response.json();
+                
+                const container = document.getElementById('top-usuarios');
+                container.innerHTML = '';
+                
+                if (users.length === 0) {
+                    container.innerHTML = '<div class="loading">Nenhum usuário encontrado</div>';
+                    return;
+                }
+                
+                users.forEach((user, index) => {
+                    const userDiv = document.createElement('div');
+                    userDiv.style.cssText = 'padding: 10px; border-bottom: 1px solid #eee; display: flex; justify-content: space-between;';
+                    userDiv.innerHTML = `
+                        <div>
+                            <strong>${index + 1}. ${user.usuario}</strong>
+                            ${user.leads > 0 ? '<span style="color: #4caf50;">🔥</span>' : ''}
+                        </div>
+                        <div style="color: #666;">
+                            ${user.total_mensagens} msgs
+                            ${user.leads > 0 ? `| ${user.leads} leads` : ''}
+                        </div>
+                    `;
+                    container.appendChild(userDiv);
+                });
+            } catch (error) {
+                console.error('Erro ao carregar top usuários:', error);
+            }
+        }
+        
+        function loadAllData() {
+            loadStats();
+            loadLeads();
+            loadMessages();
+            loadTopUsers();
+        }
+        
+        // Carrega dados iniciais
+        loadAllData();
+        
+        // Atualiza automaticamente a cada 10 segundos
+        setInterval(loadAllData, 10000);
+    </script>
+</body>
+</html>
